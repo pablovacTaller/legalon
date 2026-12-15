@@ -62,6 +62,10 @@ export async function readAnalysis(mdPath: string): Promise<string> {
   return fs.readFile(abs(mdPath), "utf8");
 }
 
+export async function readUpload(uploadPath: string): Promise<Buffer> {
+  return fs.readFile(abs(uploadPath));
+}
+
 async function readHistory(): Promise<HistoryRecord[]> {
   try {
     return JSON.parse(await fs.readFile(abs(HISTORY), "utf8"));

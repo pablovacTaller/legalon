@@ -13,3 +13,5 @@ main { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
 .bubble.agent { align-self: flex-start; background: #f2f4f7; }
 .bubble.user { align-self: flex-end; background: #dbeafe; }
 .chat-actions { display: flex; align-items: center; gap: 0.75rem; margin-top: auto; color: #666; }
+.history { width: 100%; border-collapse: collapse; }
+.history th, .history td { padding: 0.5rem; border-bottom: 1px solid #ddd; text-align: left; }
