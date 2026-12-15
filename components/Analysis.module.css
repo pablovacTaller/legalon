@@ -1,0 +1,47 @@
+/* The analysis case sheet: shown on the history detail page and inside the Analizar chat bubble,
+   so it sizes to its container and never forces a width of its own. */
+.sheet { min-width: 0; overflow-wrap: anywhere; }
+
+.header {
+  display: flex; flex-direction: column; gap: var(--space-3);
+  padding-bottom: var(--space-4); margin-bottom: var(--space-4);
+  border-bottom: 2px solid var(--color-accent);
+}
+.eyebrow {
+  margin: 0; font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--color-muted);
+}
+.titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: calc(-1 * var(--space-2)); }
+.title { margin: 0; font-size: var(--text-2xl); }
+
+.fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4) var(--space-5); margin: 0; }
+.field { min-width: 0; }
+.label {
+  margin-bottom: var(--space-1); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--color-muted);
+}
+.value { margin: 0; color: var(--color-text); }
+.value > :first-child { margin-top: 0; }
+.value > :last-child { margin-bottom: 0; }
+.value p { margin: 0 0 var(--space-2); }
+.value ul, .value ol { margin: 0 0 var(--space-2); padding-left: var(--space-5); }
+.value h1, .value h2, .value h3 { font-size: var(--text-base); margin: var(--space-2) 0 var(--space-1); }
+.na { color: var(--color-muted); font-style: italic; }
+
+.sumario .value {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-muted); border-left: 3px solid var(--color-primary); border-radius: var(--radius-sm);
+  font-family: var(--font-serif); font-size: var(--text-lg); line-height: 1.7; max-width: 70ch;
+}
+
+@media (min-width: 40rem) {
+  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wide { grid-column: 1 / -1; }
+}
+
+/* Review: Confirmar / Corregir, the correction form and its problems. */
+.review { display: flex; flex-direction: column; gap: var(--space-3); }
+.buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.form { display: flex; flex-direction: column; gap: var(--space-3); }
+.form textarea.short { min-height: 3.5rem; }
+.problems { margin: 0; padding-left: var(--space-6); }

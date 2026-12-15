@@ -201,11 +201,3 @@ textarea.input { min-height: 6rem; resize: vertical; }
 }
 .login-card h1 { margin-bottom: var(--space-3); }
 .login-tagline { margin: 0 0 var(--space-5); color: var(--color-muted); }
-
-/* ---------- Page-specific (work orders 2 and 3 move these to CSS Modules) ---------- */
-.history { width: 100%; border-collapse: collapse; }
-.history th, .history td { padding: 0.5rem; border-bottom: 1px solid #ddd; text-align: left; }
-.review { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
-.review form { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
-.review label { display: flex; flex-direction: column; font-weight: 600; }
-.review input, .review textarea { font: inherit; font-weight: normal; }

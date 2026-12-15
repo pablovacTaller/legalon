@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AnalysisView from "@/components/AnalysisView";
 import { FIELDS, type ParsedAnalysis, parseAnalysis } from "@/lib/analysis";
+import styles from "./Analysis.module.css";
 
 /** AnalysisView with the owner's Confirmar / Corregir actions. */
 export default function ReviewableAnalysis(props: {
@@ -48,48 +49,70 @@ export default function ReviewableAnalysis(props: {
     }
   }
 
+  const badge = (
+    <span role="status">
+      {corrected ? (
+        <span className="badge badge-success">Corregido</span>
+      ) : (
+        confirmed && <span className="badge badge-success">Confirmado</span>
+      )}
+    </span>
+  );
+
   const actions = (
-    <div className="review">
-      {corrected ? <strong>Corregido</strong> : confirmed && <strong>Confirmado</strong>}
+    <div className={styles.review}>
       {!draft && (
-        <>
+        <div className={styles.buttons}>
           {!confirmed && (
-            <button type="button" disabled={busy} onClick={() => post("confirm")}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              aria-busy={busy}
+              onClick={() => post("confirm")}
+            >
               Confirmar
             </button>
           )}
-          <button type="button" disabled={busy} onClick={() => setDraft(analysis)}>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setDraft(analysis)}>
             Corregir
           </button>
-        </>
+        </div>
       )}
       {draft && (
         <form
+          className={styles.form}
           onSubmit={(e) => {
             e.preventDefault();
             post("correct", draft);
           }}
         >
-          <label>
-            Expediente
-            <input value={draft.expediente} onChange={(e) => setDraft({ ...draft, expediente: e.target.value })} />
+          <label className="field">
+            <span className="field-label">Expediente</span>
+            <input
+              className="input"
+              value={draft.expediente}
+              onChange={(e) => setDraft({ ...draft, expediente: e.target.value })}
+            />
           </label>
           {FIELDS.map((f) => (
-            <label key={f}>
-              {f}
+            <label key={f} className="field">
+              <span className="field-label">{f}</span>
               <textarea
+                className={`input ${f === "Sumario" ? "" : styles.short}`}
                 rows={f === "Sumario" ? 8 : 2}
                 value={draft.fields[f]}
                 onChange={(e) => setDraft({ ...draft, fields: { ...draft.fields, [f]: e.target.value } })}
               />
             </label>
           ))}
-          <div>
-            <button type="submit" disabled={busy}>
+          <div className={styles.buttons}>
+            <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy}>
               Guardar
-            </button>{" "}
+            </button>
             <button
               type="button"
+              className="btn btn-secondary"
               disabled={busy}
               onClick={() => {
                 setDraft(null);
@@ -102,7 +125,7 @@ export default function ReviewableAnalysis(props: {
         </form>
       )}
       {problems.length > 0 && (
-        <ul className="error">
+        <ul className={`alert alert-error ${styles.problems}`} role="alert">
           {problems.map((p) => (
             <li key={p}>{p}</li>
           ))}
@@ -111,5 +134,5 @@ export default function ReviewableAnalysis(props: {
     </div>
   );
 
-  return <AnalysisView analysis={analysis} actions={actions} />;
+  return <AnalysisView analysis={analysis} badge={badge} actions={actions} />;
 }
