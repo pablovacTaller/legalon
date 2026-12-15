@@ -1,8 +1,7 @@
 "use client";
 
 import { type ReactNode, useRef, useState } from "react";
-import AnalysisView from "@/components/AnalysisView";
-import { parseAnalysis } from "@/lib/analysis";
+import ReviewableAnalysis from "@/components/ReviewableAnalysis";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const GREETING = "Hola, soy Agent_Sentence. Adjuntá una sentencia en PDF y te devuelvo su resumen.";
@@ -37,7 +36,7 @@ export default function Chat() {
       answer = data.markdown ? (
         <>
           <p>Listo. Guardé el análisis como <code>{data.mdPath.split("/").pop()}</code>.</p>
-          <AnalysisView analysis={parseAnalysis(data.markdown)} />
+          <ReviewableAnalysis id={data.id} markdown={data.markdown} confirmed={false} corrected={false} />
         </>
       ) : (
         <p className="error">{data.error ?? "No se pudo analizar la sentencia."}</p>

@@ -41,3 +41,8 @@ export function validateAnalysis(md: string): string[] {
   }
   return problems;
 }
+
+/** Inverse of parseAnalysis: the Agent_Sentence template filled with the given values. */
+export function formatAnalysis(a: ParsedAnalysis): string {
+  return [`# ${a.expediente.trim()}`, ...FIELDS.map((f) => `## ${f}\n${a.fields[f].trim()}`)].join("\n\n") + "\n";
+}

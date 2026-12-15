@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
-import AnalysisView from "@/components/AnalysisView";
-import { parseAnalysis } from "@/lib/analysis";
+import ReviewableAnalysis from "@/components/ReviewableAnalysis";
 import { getHistoryRecord, readAnalysis } from "@/lib/storage";
 
 const formatDate = (iso: string) =>
@@ -31,7 +30,9 @@ export default async function HistoryEntryPage({ params }: { params: Promise<{ i
           </>
         )}
       </p>
-      {md ? <AnalysisView analysis={parseAnalysis(md)} /> : <p className="error">{record.error}</p>}
+      {md ? (
+        <ReviewableAnalysis id={record.id} markdown={md} confirmed={record.confirmed} corrected={record.corrected} />
+      ) : <p className="error">{record.error}</p>}
     </>
   );
 }

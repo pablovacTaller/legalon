@@ -4,7 +4,7 @@ import path from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { analyzeRuling, loadAgentRules } from "./analyze";
-import { listHistory } from "./storage";
+import { addHistoryRecord, type HistoryRecord, listHistory } from "./storage";
 
 const USER = "user@example.com";
 const pdf = Buffer.from("%PDF-1.4 test");
@@ -115,5 +115,69 @@ describe("analyzeRuling", () => {
     expect(system).not.toContain("tools: Read");
     expect(system).not.toContain("## Guardado");
     expect(system).not.toContain("Al terminar, respondé con la ruta");
+  });
+});
+
+describe("learning from confirmed analyses", () => {
+  const md = (exp: string, fecha: string) => valid.replace(/^# .+$/m, `# ${exp}`).replace(/(## Fecha\s*\n)[^\n]*/, `$1${fecha}`);
+
+  async function seed(id: string, userEmail: string, extra: Partial<HistoryRecord>, markdown = md(id, "01/01/2024")) {
+    const mdPath = `sentences/${id}.md`;
+    await fs.mkdir(path.join(root, "sentences"), { recursive: true });
+    await fs.writeFile(path.join(root, mdPath), markdown);
+    await addHistoryRecord({
+      id, userEmail, createdAt: "2026-01-01T00:00:00Z", sourceFileName: `${id}.pdf`,
+      uploadPath: `data/uploads/${id}.pdf`, mdPath, expediente: id, autos: null, status: "ok", error: null,
+      confirmed: false, corrected: false, confirmedAt: null, examplesUsed: [],
+      ...extra,
+    });
+  }
+
+  beforeEach(async () => {
+    await seed("pendiente", "ana@example.com", {});
+    await seed("viejo", "ana@example.com", { confirmed: true, confirmedAt: "2026-01-02T00:00:00Z" });
+    await seed("nuevo", "beto@example.com", { confirmed: true, confirmedAt: "2026-01-04T00:00:00Z" });
+    await seed("corregido", "beto@example.com", { confirmed: true, corrected: true, confirmedAt: "2026-01-03T00:00:00Z" },
+      md("corregido", "15/03/2024"));
+    await fs.mkdir(path.join(root, "data/originals"), { recursive: true });
+    await fs.writeFile(path.join(root, "data/originals/corregido.md"), md("corregido", "15/03/2023"));
+    await addHistoryRecord({
+      id: "err", userEmail: "ana@example.com", createdAt: "2026-01-01T00:00:00Z", sourceFileName: "err.pdf",
+      uploadPath: "data/uploads/err.pdf", mdPath: null, expediente: null, autos: null, status: "error", error: "x",
+      confirmed: true, corrected: false, confirmedAt: "2026-01-05T00:00:00Z", examplesUsed: [],
+    });
+  });
+
+  it("uses confirmed analyses from every user, corrected first, then the most recently confirmed, up to the cap", async () => {
+    vi.stubEnv("LEARNING_MAX_EXAMPLES", "2");
+    const { client, stream } = fakeClient([valid]);
+    const result = await run(client);
+
+    const record = (await listHistory(USER)).find((r) => r.id === result.id)!;
+    expect(record.examplesUsed).toEqual(["sentences/corregido.md", "sentences/nuevo.md"]);
+    const system = stream.mock.calls[0][0].system as string;
+    expect(system).toContain("# nuevo");
+    expect(system).not.toContain("# viejo");
+    expect(system).not.toContain("# pendiente");
+  });
+
+  it("defaults to 3 examples and never includes unconfirmed or error analyses", async () => {
+    const { client } = fakeClient([valid]);
+    const result = await run(client);
+
+    const record = (await listHistory(USER)).find((r) => r.id === result.id)!;
+    expect(record.examplesUsed).toEqual(["sentences/corregido.md", "sentences/nuevo.md", "sentences/viejo.md"]);
+  });
+
+  it("tells Claude what the user corrected and that the rules prevail", async () => {
+    const { client, stream } = fakeClient([valid]);
+    await run(client);
+    const system = stream.mock.calls[0][0].system as string;
+
+    expect(system).toContain("confirmados por usuarios");
+    expect(system).toContain("Si un ejemplo contradice las reglas, prevalecen las reglas.");
+    expect(system).toContain("- Fecha: el modelo escribió «15/03/2023»; el usuario lo corrigió a «15/03/2024».");
+    expect(system).not.toContain("- Partes: el modelo escribió");
+    expect(JSON.stringify(stream.mock.calls[0][0].messages)).not.toContain("corregido");
   });
 });

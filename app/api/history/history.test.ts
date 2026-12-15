@@ -2,7 +2,10 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addHistoryRecord, type HistoryRecord } from "@/lib/storage";
+import { FIELDS, parseAnalysis } from "@/lib/analysis";
+import { addHistoryRecord, getHistoryRecord, type HistoryRecord } from "@/lib/storage";
+import { POST as confirm } from "./[id]/confirm/route";
+import { POST as correct } from "./[id]/correct/route";
 import { GET as getPdf } from "./[id]/pdf/route";
 import { GET as getOne } from "./[id]/route";
 import { GET as list } from "./route";
@@ -29,8 +32,9 @@ function record(id: string, userEmail: string, createdAt: string, extra: Partial
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const req = new Request("http://localhost");
 
+let root: string;
 beforeEach(async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "legalon-"));
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "legalon-"));
   vi.stubEnv("DATA_ROOT", root);
   await fs.mkdir(path.join(root, "sentences"));
   await fs.mkdir(path.join(root, "data/uploads"), { recursive: true });
@@ -92,5 +96,62 @@ describe("/api/history", () => {
     expect((await list()).status).toBe(401);
     expect((await getOne(req, ctx("a1"))).status).toBe(401);
     expect((await getPdf(req, ctx("a1"))).status).toBe(401);
+  });
+});
+
+describe("confirm and correct", () => {
+  const fields = Object.fromEntries(FIELDS.map((f) => [f, "N/A"])) as Record<(typeof FIELDS)[number], string>;
+  const correction = (extra: Partial<typeof fields> = {}) => ({ expediente: "12.345/2021", fields: { ...fields, ...extra } });
+  const post = (body?: unknown) =>
+    new Request("http://localhost", { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+  const read = (rel: string) => fs.readFile(path.join(root, rel), "utf8");
+
+  it("confirms the owner's analysis", async () => {
+    const res = await confirm(post(), ctx("a1"));
+    expect(res.status).toBe(200);
+    const saved = await getHistoryRecord("a1", ANA);
+    expect(saved).toMatchObject({ confirmed: true, corrected: false });
+    expect(saved!.confirmedAt).toEqual(expect.any(String));
+  });
+
+  it("saves a valid correction, keeping the model's original", async () => {
+    const res = await correct(post(correction({ Fecha: "05/06/2024", Autos: "C c/ D" })), ctx("a1"));
+    expect(res.status).toBe(200);
+
+    expect(parseAnalysis(await read("sentences/a1.md")).fields.Fecha).toBe("05/06/2024");
+    expect(await read("data/originals/a1.md")).toBe(MD);
+    expect(await getHistoryRecord("a1", ANA)).toMatchObject({ confirmed: true, corrected: true, autos: "C c/ D" });
+
+    // A second correction keeps the model's text, not the first correction.
+    await correct(post(correction({ Fecha: "06/06/2024" })), ctx("a1"));
+    expect(await read("data/originals/a1.md")).toBe(MD);
+  });
+
+  it("refuses an invalid correction in Spanish and leaves the file untouched", async () => {
+    const res = await correct(post(correction({ Sumario: "palabra ".repeat(251) })), ctx("a1"));
+    expect(res.status).toBe(400);
+    expect((await res.json()).problems).toEqual(["El Sumario tiene 251 palabras (máximo 250)."]);
+    expect(await read("sentences/a1.md")).toBe(MD);
+    expect(await getHistoryRecord("a1", ANA)).toMatchObject({ confirmed: false, corrected: false });
+
+    const noTitle = await correct(post({ ...correction(), expediente: " " }), ctx("a1"));
+    expect((await noTitle.json()).problems).toContain("Falta el título con el Expediente (# …).");
+  });
+
+  it("refuses another user's analysis and error records", async () => {
+    session.email = BETO;
+    expect((await confirm(post(), ctx("a1"))).status).toBe(404);
+    expect((await correct(post(correction()), ctx("a1"))).status).toBe(404);
+    expect(await read("sentences/a1.md")).toBe(MD);
+    expect(await getHistoryRecord("a1", ANA)).toMatchObject({ confirmed: false });
+
+    session.email = ANA;
+    expect((await confirm(post(), ctx("err"))).status).toBe(404);
+  });
+
+  it("requires a session", async () => {
+    session.email = null;
+    expect((await confirm(post(), ctx("a1"))).status).toBe(401);
+    expect((await correct(post(correction()), ctx("a1"))).status).toBe(401);
   });
 });

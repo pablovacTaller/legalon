@@ -25,6 +25,7 @@ The web app (Next.js) lives at the repository root. Only Google accounts listed 
    - `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`: from step 1.
    - `ALLOWED_EMAILS`: the emails allowed to sign in, separated by commas (case does not matter).
    - `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` (default `claude-opus-5-5`).
+   - `LEARNING_MAX_EXAMPLES` (default 3): how many analyses confirmed or corrected by any user are sent to Claude as examples, corrected ones first.
    - `DATA_ROOT`: the folder files are saved in. Leave it empty to use the repository root.
 
    `.env.local` is gitignored, so keys and emails stay off GitHub.
@@ -35,5 +36,6 @@ The web app (Next.js) lives at the repository root. Only Google accounts listed 
 - `sentences/<Expediente>.md`: the analyses, named with the same rule as Agent_Sentence.
 - `data/uploads/<id>.pdf`: the uploaded rulings.
 - `data/history.json`: the history index.
+- `data/originals/<Expediente>.md`: the model's original text of an analysis a user corrected.
 
 The app never commits or pushes anything. `data/` is gitignored; whether to commit `sentences/` is up to you.

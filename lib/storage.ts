@@ -62,6 +62,20 @@ export async function readAnalysis(mdPath: string): Promise<string> {
   return fs.readFile(abs(mdPath), "utf8");
 }
 
+export const originalPath = (mdPath: string) => `data/originals/${path.basename(mdPath)}`;
+
+/** Overwrites an analysis with a correction, keeping the model's first version in data/originals/. */
+export async function replaceAnalysis(mdPath: string, md: string): Promise<void> {
+  const original = await readAnalysis(mdPath);
+  await fs.mkdir(path.dirname(abs(originalPath(mdPath))), { recursive: true });
+  try {
+    await fs.writeFile(abs(originalPath(mdPath)), original, { encoding: "utf8", flag: "wx" });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+  }
+  await fs.writeFile(abs(mdPath), md, "utf8");
+}
+
 export async function readUpload(uploadPath: string): Promise<Buffer> {
   return fs.readFile(abs(uploadPath));
 }

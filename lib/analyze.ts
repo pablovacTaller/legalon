@@ -2,10 +2,18 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { parseAnalysis, validateAnalysis } from "./analysis";
-import { addHistoryRecord, saveAnalysis, saveUpload } from "./storage";
+import { FIELDS, parseAnalysis, validateAnalysis } from "./analysis";
+import {
+  addHistoryRecord,
+  listConfirmedAnalyses,
+  originalPath,
+  readAnalysis,
+  saveAnalysis,
+  saveUpload,
+} from "./storage";
 
-export type Example = { mdPath: string; markdown: string };
+export type Correction = { field: string; model: string; user: string };
+export type Example = { mdPath: string; markdown: string; corrections?: Correction[] };
 
 export type AnalyzeResult = { id: string; markdown: string; mdPath: string } | { id: string; error: string };
 
@@ -20,6 +28,32 @@ export async function loadAgentRules(): Promise<string> {
     .trim();
 }
 
+/** Confirmed analyses from every user: corrected first, then the most recently confirmed, capped by LEARNING_MAX_EXAMPLES. */
+export async function loadExamples(): Promise<Example[]> {
+  const max = Number(process.env.LEARNING_MAX_EXAMPLES || 3);
+  const records = (await listConfirmedAnalyses())
+    .filter((r) => r.status === "ok" && r.mdPath)
+    .sort(
+      (a, b) =>
+        Number(b.corrected) - Number(a.corrected) || (b.confirmedAt ?? "").localeCompare(a.confirmedAt ?? ""),
+    )
+    .slice(0, max);
+  return Promise.all(
+    records.map(async (r) => {
+      const mdPath = r.mdPath!;
+      const markdown = await readAnalysis(mdPath);
+      if (!r.corrected) return { mdPath, markdown };
+      const before = parseAnalysis(await readAnalysis(originalPath(mdPath)));
+      const after = parseAnalysis(markdown);
+      const corrections = [
+        { field: "Expediente", model: before.expediente, user: after.expediente },
+        ...FIELDS.map((f) => ({ field: f, model: before.fields[f], user: after.fields[f] })),
+      ].filter((c) => c.model !== c.user);
+      return { mdPath, markdown, corrections };
+    }),
+  );
+}
+
 export function buildAnalysisPrompt(rules: string, examples: Example[]): string {
   const parts = [
     rules,
@@ -29,7 +63,15 @@ export function buildAnalysisPrompt(rules: string, examples: Example[]): string 
   if (examples.length > 0) {
     parts.push(
       "## Ejemplos de análisis confirmados",
-      ...examples.map((e, i) => `### Ejemplo ${i + 1}\n\n${e.markdown}`),
+      "Estos análisis fueron confirmados por usuarios: seguilos en formato y criterio. Si un ejemplo contradice las reglas, prevalecen las reglas.",
+      ...examples.map((e, i) => {
+        const fixes = e.corrections?.length
+          ? `\n\nCorrecciones del usuario en este ejemplo:\n${e.corrections
+              .map((c) => `- ${c.field}: el modelo escribió «${c.model}»; el usuario lo corrigió a «${c.user}».`)
+              .join("\n")}`
+          : "";
+        return `### Ejemplo ${i + 1}\n\n${e.markdown.trim()}${fixes}`;
+      }),
     );
   }
   return parts.join("\n\n");
@@ -48,7 +90,7 @@ export async function analyzeRuling(
 ): Promise<AnalyzeResult> {
   const id = randomUUID();
   const uploadPath = await saveUpload(id, input.pdf);
-  const examples: Example[] = [];
+  const examples = await loadExamples();
   const base = {
     id,
     userEmail: input.userEmail,
