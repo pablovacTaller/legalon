@@ -1,0 +1,10 @@
+body { margin: 0; font-family: system-ui, sans-serif; color: #1a1a1a; }
+a { color: inherit; }
+button { font: inherit; cursor: pointer; }
+.header { display: flex; align-items: center; gap: 1.5rem; padding: 0.75rem 1.5rem; border-bottom: 1px solid #ddd; }
+.header nav { display: flex; gap: 1rem; flex: 1; }
+.user { display: flex; align-items: center; gap: 0.5rem; }
+.user img { width: 32px; height: 32px; border-radius: 50%; }
+main { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+.login { max-width: 360px; margin: 15vh auto; text-align: center; }
+.error { color: #b00020; }
