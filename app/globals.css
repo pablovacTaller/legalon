@@ -203,11 +203,6 @@ textarea.input { min-height: 6rem; resize: vertical; }
 .login-tagline { margin: 0 0 var(--space-5); color: var(--color-muted); }
 
 /* ---------- Page-specific (work orders 2 and 3 move these to CSS Modules) ---------- */
-.chat { display: flex; flex-direction: column; gap: 0.75rem; min-height: 50vh; padding: 1rem; border: 1px dashed #ccc; border-radius: 8px; }
-.bubble { max-width: 85%; padding: 0.75rem 1rem; border-radius: 8px; }
-.bubble.agent { align-self: flex-start; background: #f2f4f7; }
-.bubble.user { align-self: flex-end; background: #dbeafe; }
-.chat-actions { display: flex; align-items: center; gap: 0.75rem; margin-top: auto; color: #666; }
 .history { width: 100%; border-collapse: collapse; }
 .history th, .history td { padding: 0.5rem; border-bottom: 1px solid #ddd; text-align: left; }
 .review { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
